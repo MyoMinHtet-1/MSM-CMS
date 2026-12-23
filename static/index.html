@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOMC Contest Database Management System</title>
+  <link rel="stylesheet" href="/static/vendor/tabulator.min.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- =========================================================
+       LOGIN SCREEN (Admin Only)
+       ========================================================= -->
+  <div id="login-view" class="login-wrapper">
+    <div class="login-card">
+      <h1>MOMC Contest Database Login</h1>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" value="admin" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" required autocomplete="current-password" />
+        </div>
+        <div id="login-error" class="hidden" style="margin-bottom: 10px; padding: 6px 8px; border: 1px solid #d43f3a; background: #f2dede; color: #a94442; font-size: 12px;"></div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 6px 10px;">Log In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN ADMIN APPLICATION
+       ========================================================= -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-title">MOMC Contest Database</div>
+        <div class="year-switcher">
+          <label for="global-year-select">Year:</label>
+          <select id="global-year-select"></select>
+          <span id="global-year-status">(ACTIVE)</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="kpi-bar">
+          Centers: <span id="kpi-centers">0</span><span class="kpi-sep">|</span>
+          Students: <span id="kpi-students">0</span><span class="kpi-sep">|</span>
+          Exams: <span id="kpi-exams">0</span><span class="kpi-sep">|</span>
+          Registrations: <span id="kpi-regs">0</span><span class="kpi-sep">|</span>
+          Results: <span id="kpi-results">0</span>
+        </div>
+        <span>User: <strong id="current-user-label">admin</strong></span>
+        <button type="button" id="logout-btn" class="btn btn-secondary btn-sm">Log Out</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs">
+      <button type="button" class="nav-tab active" data-tab="tab-forms">Forms (Data Input)</button>
+      <button type="button" class="nav-tab" data-tab="tab-selection">Exam Registration &amp; Selection</button>
+      <button type="button" class="nav-tab" data-tab="tab-results">Enter Results &amp; Cutoff</button>
+      <button type="button" class="nav-tab" data-tab="tab-views">View Tables &amp; CSV Export</button>
+      <button type="button" class="nav-tab" data-tab="tab-admin">Year Admin &amp; Audit</button>
+    </nav>
+
+    <main class="main-container">
+      <div id="archived-year-banner" class="archived-banner hidden">
+        Contest year is ARCHIVED (Read-Only). Unarchive in Year Admin to edit records.
+      </div>
+
+      <!-- =====================================================
+           TAB 1: FORM TAB (Center, Student, Exam Metadata)
+           ===================================================== -->
+      <section id="tab-forms" class="tab-panel">
+        <div class="subnav">
+          <button type="button" class="subnav-btn active" data-subtab="form-sub-centers">Center_registration</button>
+          <button type="button" class="subnav-btn" data-subtab="form-sub-students">student_registration</button>
+          <button type="button" class="subnav-btn" data-subtab="form-sub-exams">Exam_Metadata</button>
+        </div>
+
+        <!-- 1A. CENTER REGISTRATION -->
+        <div id="form-sub-centers" class="subtab-panel">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title" id="center-form-title">Add Exam Center</h2>
+                <button type="button" id="center-form-reset" class="btn btn-secondary btn-sm">Clear</button>
+              </div>
+              <form id="center-form">
+                <input type="hidden" id="center-edit-mode" value="create" />
+                <div class="form-group">
+                  <label for="center-code">center_code *</label>
+                  <input type="text" id="center-code" required />
+                </div>
+                <div class="form-group">
+                  <label for="center-name">center_name *</label>
+                  <input type="text" id="center-name" required />
+                </div>
+                <div class="form-group">
+                  <label for="center-notes">Notes</label>
+                  <textarea id="center-notes" rows="3"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;" id="center-submit-btn">Save Center</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Center_registration List</h2>
+                <input type="text" id="center-list-filter" placeholder="Filter centers..." style="max-width: 220px;" />
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>center_code</th>
+                      <th>center_name</th>
+                      <th>Notes</th>
+                      <th>Students</th>
+                      <th>Exam Sittings</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="centers-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1B. STUDENT REGISTRATION -->
+        <div id="form-sub-students" class="subtab-panel hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title" id="student-form-title">Register Student</h2>
+                <button type="button" id="student-form-reset" class="btn btn-secondary btn-sm">Clear</button>
+              </div>
+              <form id="student-form">
+                <input type="hidden" id="student-edit-mode" value="create" />
+                <div class="form-group">
+                  <label for="student-code">student_code *</label>
+                  <input type="text" id="student-code" required />
+                </div>
+                <div class="form-group">
+                  <label for="student-name">student_name *</label>
+                  <input type="text" id="student-name" required />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="student-category">category *</label>
+                    <select id="student-category" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="student-center">registered_center_code *</label>
+                    <select id="student-center" required></select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="student-id-card">ID_card</label>
+                    <input type="text" id="student-id-card" />
+                  </div>
+                  <div class="form-group">
+                    <label for="student-dob">DOB</label>
+                    <input type="date" id="student-dob" />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;" id="student-submit-btn">Save Student</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">student_registration List</h2>
+                <div class="btn-row">
+                  <select id="student-list-cat-filter" style="width: 135px;">
+                    <option value="">All Categories</option>
+                  </select>
+                  <select id="student-list-center-filter" style="width: 155px;">
+                    <option value="">All Centers</option>
+                  </select>
+                  <input type="text" id="student-list-search" placeholder="Search code / name..." style="width: 170px;" />
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>student_code</th>
+                      <th>student_name</th>
+                      <th>category</th>
+                      <th>registered_center_code</th>
+                      <th>ID_card</th>
+                      <th>DOB</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="students-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1C. EXAM METADATA -->
+        <div id="form-sub-exams" class="subtab-panel hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title" id="exam-form-title">Define Exam</h2>
+                <button type="button" id="exam-form-reset" class="btn btn-secondary btn-sm">Clear</button>
+              </div>
+              <form id="exam-form">
+                <input type="hidden" id="exam-edit-mode" value="create" />
+                <div class="form-group">
+                  <label for="exam-code">Exam Code *</label>
+                  <input type="text" id="exam-code" required />
+                </div>
+                <div class="form-group">
+                  <label for="exam-name">Exams (Name / Round) *</label>
+                  <input type="text" id="exam-name" required />
+                </div>
+                <div class="form-group">
+                  <label>Target Categories *</label>
+                  <div id="exam-categories-box" class="checkbox-grid"></div>
+                </div>
+                <div class="form-group">
+                  <label>Qualifier Exams (Optional)</label>
+                  <div id="exam-qualifiers-box" class="checkbox-grid"></div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="exam-date">Start Date</label>
+                    <input type="date" id="exam-date" />
+                  </div>
+                  <div class="form-group">
+                    <label for="exam-end-date">End Date (Optional)</label>
+                    <input type="date" id="exam-end-date" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="exam-max-mark">Max_mark *</label>
+                    <input type="number" step="0.01" id="exam-max-mark" value="100" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="exam-cutoff-mark">cut_off_mark</label>
+                    <input type="number" step="0.01" id="exam-cutoff-mark" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="exam-pass-operator">Default Pass Operator</label>
+                  <select id="exam-pass-operator">
+                    <option value=">=">score &gt;= cut_off_mark</option>
+                    <option value=">">score &gt; cut_off_mark</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;" id="exam-submit-btn">Save Exam</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Exam_Metadata List</h2>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Exam Code</th>
+                      <th>Exams (Name)</th>
+                      <th>Categories</th>
+                      <th>Qualifiers</th>
+                      <th>Dates</th>
+                      <th>Max / Cutoff</th>
+                      <th>Progress</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="exams-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB 2: EXAM REGISTRATION & SELECTION TAB
+           ===================================================== -->
+      <section id="tab-selection" class="tab-panel hidden">
+        <div class="card">
+          <div class="toolbar" style="margin-bottom: 10px;">
+            <div class="toolbar-item" style="min-width: 260px;">
+              <label for="sel-exam-select">Target Exam:</label>
+              <select id="sel-exam-select"></select>
+            </div>
+            <div class="toolbar-item" style="min-width: 200px;">
+              <label for="sel-category-filter">Category Filter:</label>
+              <select id="sel-category-filter">
+                <option value="">All Categories</option>
+              </select>
+            </div>
+            <div class="toolbar-item" style="min-width: 210px;">
+              <label for="sel-default-center">Default Sitting Center:</label>
+              <select id="sel-default-center">
+                <option value="">Student's Registered Center</option>
+              </select>
+            </div>
+            <div class="btn-row" style="margin-left: auto;">
+              <button type="button" id="sel-export-school-zip-btn" class="btn btn-primary btn-sm">
+                Export School CSVs (.ZIP)
+              </button>
+              <button type="button" id="sel-export-csv-btn" class="btn btn-secondary btn-sm">
+                Export Registrations (.CSV)
+              </button>
+            </div>
+          </div>
+
+          <div id="sel-exam-meta-strip" class="status-strip"></div>
+          <div id="sel-unconfirmed-warning" class="archived-banner hidden"></div>
+        </div>
+
+        <div class="grid-split">
+          <!-- LEFT: ELIGIBLE STUDENTS BESIDE -->
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Eligible Candidates (Made Cutoff / Category Pool)</h2>
+                <div class="btn-row">
+                  <input type="text" id="sel-eligible-search" placeholder="Search eligible..." style="width: 145px;" />
+                  <button type="button" id="sel-select-all-btn" class="btn btn-primary btn-sm">Select All Shown &rarr;</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Category</th>
+                      <th>Qualification</th>
+                      <th>Sitting Center (exam_locationCode)</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sel-eligible-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Manual Override Pool (Non-Passers)</h2>
+                <input type="text" id="sel-override-search" placeholder="Search non-passers..." style="width: 160px;" />
+              </div>
+              <div class="table-wrap" style="max-height: 280px; overflow-y: auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Category</th>
+                      <th>Qualifier Score</th>
+                      <th>Sitting Center</th>
+                      <th>Override</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sel-override-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: SELECTED / REGISTERED FOR THIS EXAM -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Registered Students for Exam (<span id="sel-registered-count">0</span>)</h2>
+              <div class="btn-row">
+                <select id="sel-reg-center-filter" style="width: 160px;">
+                  <option value="">All Sitting Centers</option>
+                </select>
+                <input type="text" id="sel-registered-search" placeholder="Search selected..." style="width: 145px;" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>student_code</th>
+                    <th>student_name</th>
+                    <th>Category</th>
+                    <th>Reg. Center</th>
+                    <th>Sitting Center (exam_locationCode)</th>
+                    <th>Type</th>
+                    <th>Remove</th>
+                  </tr>
+                </thead>
+                <tbody id="sel-registered-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB 3: ENTER RESULTS & CONFIRMATION FORM
+           ===================================================== -->
+      <section id="tab-results" class="tab-panel hidden">
+        <div class="card">
+          <div class="toolbar" style="margin-bottom: 10px;">
+            <div class="toolbar-item" style="min-width: 260px;">
+              <label for="res-exam-select">Exam:</label>
+              <select id="res-exam-select"></select>
+            </div>
+            <div class="toolbar-item" style="min-width: 190px;">
+              <label for="res-center-filter">Sitting Center:</label>
+              <select id="res-center-filter">
+                <option value="">All Sitting Centers</option>
+              </select>
+            </div>
+            <div class="toolbar-item" style="min-width: 170px;">
+              <label for="res-search-input">Search Student:</label>
+              <input type="text" id="res-search-input" placeholder="Code or name..." />
+            </div>
+            <div class="btn-row" style="margin-left: auto;">
+              <button type="button" id="res-save-all-btn" class="btn btn-primary">Save All Entered Scores</button>
+              <button type="button" id="res-unlock-btn" class="btn btn-warning hidden">Unlock Exam for Edits</button>
+            </div>
+          </div>
+
+          <div id="res-status-strip" class="status-strip"></div>
+        </div>
+
+        <div class="grid-2">
+          <!-- PASS / CUTOFF CONFIRMATION FORM CARD -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Pass / Fail Cutoff Confirmation</h2>
+              <span id="confirm-ready-badge">Checking...</span>
+            </div>
+
+            <div id="confirm-form-box" class="confirm-box disabled-box">
+              <p id="confirm-status-message" style="margin-top: 0; font-size: 12.5px;"></p>
+              <form id="confirm-pass-form">
+                <div class="form-group">
+                  <label for="confirm-cutoff-input">cut_off_mark *</label>
+                  <input type="number" step="0.01" id="confirm-cutoff-input" required />
+                </div>
+                <div class="form-group">
+                  <label for="confirm-operator-select">Pass Rule *</label>
+                  <select id="confirm-operator-select" required>
+                    <option value=">=">Exam_Score &gt;= cut_off_mark</option>
+                    <option value=">">Exam_Score &gt; cut_off_mark</option>
+                  </select>
+                </div>
+                <div id="confirm-live-preview" class="status-strip" style="background: #ffffff; margin-bottom: 10px;">
+                  <div class="status-strip-item"><span>Pass Count:</span> <strong id="preview-pass-count">0</strong></div>
+                  <div class="status-strip-item"><span>Fail Count:</span> <strong id="preview-fail-count">0</strong></div>
+                </div>
+                <button type="submit" id="confirm-submit-btn" class="btn btn-primary" style="width: 100%;">
+                  Confirm Pass/Fail &amp; Lock Exam
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- SCORE ENTRY TABLE CARD -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Exam_results Score Entry</h2>
+              <div class="btn-row">
+                <button type="button" id="res-export-zip-btn" class="btn btn-secondary btn-sm">Export School Results (.ZIP)</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student_code</th>
+                    <th>student_name</th>
+                    <th>Category</th>
+                    <th>exam_locationCode</th>
+                    <th>Exam_Score</th>
+                    <th>Max</th>
+                    <th>exam_pass</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="res-scores-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB 4: VIEW TAB (TABULATOR TABLES & SCHOOL CSV EXPORTS)
+           ===================================================== -->
+      <section id="tab-views" class="tab-panel hidden">
+        <div class="subnav">
+          <button type="button" class="subnav-btn view-switch-btn active" data-view="exam_results">Exam_results</button>
+          <button type="button" class="subnav-btn view-switch-btn" data-view="student_registration">student_registration</button>
+          <button type="button" class="subnav-btn view-switch-btn" data-view="center_registration">Center_registration</button>
+          <button type="button" class="subnav-btn view-switch-btn" data-view="exam_metadata">Exam_Metadata</button>
+          <button type="button" class="subnav-btn view-switch-btn" data-view="exam_registration">exam_registration</button>
+          <button type="button" class="subnav-btn view-switch-btn" data-view="master_overview">Student All-Round Summary</button>
+        </div>
+
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-item">
+              <label for="view-exam-filter">Exam:</label>
+              <select id="view-exam-filter">
+                <option value="">All Exams</option>
+              </select>
+            </div>
+            <div class="toolbar-item">
+              <label for="view-category-filter">Category:</label>
+              <select id="view-category-filter">
+                <option value="">All Categories</option>
+              </select>
+            </div>
+            <div class="toolbar-item">
+              <label for="view-center-filter">School / Center:</label>
+              <select id="view-center-filter">
+                <option value="">All Centers / Schools</option>
+              </select>
+            </div>
+            <div class="toolbar-item">
+              <label for="view-center-basis">School Filter Basis:</label>
+              <select id="view-center-basis">
+                <option value="sitting">Sitting Center (exam_locationCode)</option>
+                <option value="registered">Registered Center (registered_center_code)</option>
+              </select>
+            </div>
+            <div class="toolbar-item">
+              <label for="view-global-search">Search:</label>
+              <input type="text" id="view-global-search" placeholder="Filter rows..." />
+            </div>
+          </div>
+
+          <div class="card-header" style="margin: 0 0 10px 0; border: 1px solid #cccccc;">
+            <h2 class="card-title" id="view-current-title">Table: Exam_results</h2>
+            <div class="btn-row">
+              <button type="button" id="view-download-tabulator-csv" class="btn btn-secondary btn-sm">
+                Download Current View (.CSV)
+              </button>
+              <button type="button" id="view-export-school-reg-csv" class="btn btn-secondary btn-sm">
+                School Registration (.CSV)
+              </button>
+              <button type="button" id="view-export-school-res-csv" class="btn btn-secondary btn-sm">
+                School Results (.CSV)
+              </button>
+              <button type="button" id="view-export-all-schools-reg-zip" class="btn btn-secondary btn-sm">
+                All Schools Registrations (.ZIP)
+              </button>
+              <button type="button" id="view-export-all-schools-res-zip" class="btn btn-primary btn-sm">
+                All Schools Results (.ZIP)
+              </button>
+            </div>
+          </div>
+
+          <div id="main-tabulator-grid"></div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB 5: YEAR ADMIN & AUDIT LOG
+           ===================================================== -->
+      <section id="tab-admin" class="tab-panel hidden">
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Create Contest Year Database</h2>
+              </div>
+              <form id="create-year-form">
+                <div class="form-group">
+                  <label for="new-year-label">Contest Year Label *</label>
+                  <input type="text" id="new-year-label" placeholder="e.g. 2027-2028" required />
+                </div>
+                <div class="form-group">
+                  <label for="new-year-clone">Clone Centers From</label>
+                  <select id="new-year-clone">
+                    <option value="">Do not clone centers</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Create Year Database</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Change Admin Password</h2>
+              </div>
+              <form id="change-password-form">
+                <div class="form-group">
+                  <label for="cp-current">Current Password *</label>
+                  <input type="password" id="cp-current" required />
+                </div>
+                <div class="form-group">
+                  <label for="cp-new">New Password (min 6 chars) *</label>
+                  <input type="password" id="cp-new" required />
+                </div>
+                <button type="submit" class="btn btn-secondary" style="width: 100%;">Update Password</button>
+              </form>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Contest Year Databases</h2>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Year Label</th>
+                      <th>DB Name</th>
+                      <th>Status</th>
+                      <th>Counts</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="years-admin-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Audit Log</h2>
+                <div class="btn-row">
+                  <select id="audit-entity-filter" style="width: 155px;">
+                    <option value="">All Entities</option>
+                    <option value="center">center</option>
+                    <option value="student">student</option>
+                    <option value="exam">exam</option>
+                    <option value="exam_registration">exam_registration</option>
+                    <option value="exam_result">exam_result</option>
+                  </select>
+                  <button type="button" id="refresh-audit-btn" class="btn btn-secondary btn-sm">Refresh</button>
+                </div>
+              </div>
+              <div id="audit-tabulator-grid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/static/vendor/tabulator.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
